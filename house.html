@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>House Dashboard</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #f4f6f9;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+    position: fixed;
+    width: 220px;
+    height: 100%;
+    background: #16a085;
+    color: white;
+    padding-top: 20px;
+}
+
+.sidebar h2 {
+    text-align: center;
+}
+
+.sidebar a {
+    display: block;
+    padding: 12px 20px;
+    color: white;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.sidebar a:hover {
+    background: #138d75;
+}
+
+/* ===== MAIN AREA ===== */
+.main {
+    margin-left: 220px;
+    padding: 30px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+}
+
+.red { color: red; font-weight: bold; }
+.green { color: green; font-weight: bold; }
+
+button {
+    padding: 8px 15px;
+    border: none;
+    border-radius: 5px;
+    background: #27ae60;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #219150;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th {
+    background: #16a085;
+    color: white;
+    padding: 10px;
+}
+
+td {
+    padding: 10px;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>House</h2>
+    <a onclick="showDashboard()">🏠 Dashboard</a>
+    <a onclick="showHistory()">♻ Separation History</a>
+    <a onclick="showWarnings()">⚠ Warning Status</a>
+    <a onclick="showFine()">💰 Fine & Payment</a>
+    <a onclick="showVisit()">📅 Next Visit</a>
+    <a href="/">🚪 Logout</a>
+</div>
+
+<div class="main">
+<h2 id="title">Dashboard</h2>
+<div id="content"></div>
+</div>
+
+<script>
+const urlParams = new URLSearchParams(window.location.search);
+const houseId = urlParams.get("houseId");
+
+/* ===== FETCH DATA ===== */
+function fetchData(callback){
+    fetch("/house-data/" + houseId)
+    .then(res => res.json())
+    .then(data => callback(data))
+    .catch(err => {
+        console.error(err);
+        callback({});
+    });
+}
+
+/* ===== DASHBOARD ===== */
+function showDashboard(){
+    document.getElementById("title").innerText = "Dashboard";
+    fetchData(data => {
+        const nextVisit = data.nextVisit || "No scheduled visit";
+        const totalFine = data.totalFine || 0;
+        const paymentStatus = data.paymentStatus || "N/A";
+
+        document.getElementById("content").innerHTML = `
+        <div class="card">
+            <h3>Next Visit Date</h3>
+            <p>${nextVisit}</p>
+        </div>
+        <div class="card">
+            <h3>Total Fine</h3>
+            <p class="red">₹ ${totalFine}</p>
+            <p>Status: ${paymentStatus}</p>
+        </div>
+        `;
+    });
+}
+
+/* ===== SEPARATION HISTORY ===== */
+function showHistory(){
+    document.getElementById("title").innerText = "Separation History";
+    fetchData(data => {
+        const reports = data.reports || [];
+        if(reports.length === 0){
+            document.getElementById("content").innerHTML = "<p>No separation history available.</p>";
+            return;
+        }
+
+        let table = `
+        <table>
+            <tr>
+                <th>Waste</th>
+                <th>Status</th>
+                <th>Date</th>
+            </tr>`;
+        reports.forEach(r => {
+            table += `
+            <tr>
+                <td>${r.wasteType || "-"}</td>
+                <td class="${r.status === 'Not Segregated' ? 'red' : 'green'}">
+                    ${r.status || "-"}
+                </td>
+                <td>${r.date ? new Date(r.date).toLocaleDateString() : "-"}</td>
+            </tr>`;
+        });
+        table += `</table>`;
+        document.getElementById("content").innerHTML = table;
+    });
+}
+
+/* ===== WARNING STATUS ===== */
+function showWarnings(){
+    document.getElementById("title").innerText = "Warning / Violation Status";
+    fetchData(data => {
+        const reports = data.reports || [];
+        let warnings = "";
+        reports.forEach(r => {
+            if(r.warningStatus && r.warningStatus !== "-"){
+                warnings += `<p class="red">${r.warningStatus}</p>`;
+            }
+        });
+        if(warnings === "") warnings = "<p class='green'>No Violations</p>";
+        document.getElementById("content").innerHTML = `<div class="card">${warnings}</div>`;
+    });
+}
+
+/* ===== FINE & PAYMENT ===== */
+function showFine(){
+    document.getElementById("title").innerText = "Fine & Payment";
+    fetchData(data => {
+        const totalFine = data.totalFine || 0;
+        const paymentStatus = data.paymentStatus || "N/A";
+
+        let payButton = "";
+        if(totalFine > 0 && paymentStatus === "Unpaid"){
+            payButton = `<button onclick="payFine()">Pay Fine</button>`;
+        }
+
+        document.getElementById("content").innerHTML = `
+        <div class="card">
+            <h3>Total Fine: ₹ ${totalFine}</h3>
+            <p>Status: ${paymentStatus}</p>
+            ${payButton}
+        </div>
+        `;
+    });
+}
+
+/* ===== PAY FINE ===== */
+function payFine(){
+    fetch("/pay-fine/" + houseId, { method: "POST" })
+    .then(res => res.json())
+    .then(data => {
+        alert("Payment Successful");
+        showFine();
+    })
+    .catch(err => {
+        console.error(err);
+        alert("Payment failed!");
+    });
+}
+
+/* ===== NEXT VISIT ===== */
+function showVisit(){
+    document.getElementById("title").innerText = "Next Visit Date";
+    fetchData(data => {
+        const nextVisit = data.nextVisit || "No scheduled visit";
+        document.getElementById("content").innerHTML = `
+        <div class="card">
+            <h3>Next Scheduled Visit</h3>
+            <p>${nextVisit}</p>
+        </div>`;
+    });
+}
+
+/* ===== LOAD DASHBOARD BY DEFAULT ===== */
+showDashboard();
+</script>
+</body>
+</html>

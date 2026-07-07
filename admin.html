@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Admin Dashboard</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #f4f6f9;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+    position: fixed;
+    width: 220px;
+    height: 100%;
+    background: #2c3e50;
+    color: white;
+    padding-top: 20px;
+}
+
+.sidebar h2 {
+    text-align: center;
+}
+
+.sidebar a {
+    display: block;
+    padding: 12px 20px;
+    color: white;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.sidebar a:hover {
+    background: #34495e;
+}
+
+/* ===== MAIN CONTENT ===== */
+.main {
+    margin-left: 220px;
+    padding: 30px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th {
+    background: #34495e;
+    color: white;
+    padding: 10px;
+}
+
+td {
+    padding: 10px;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+}
+
+.red { color: red; font-weight: bold; }
+.green { color: green; font-weight: bold; }
+
+.summary {
+    margin-top: 20px;
+    font-weight: bold;
+    font-size: 16px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>Admin</h2>
+    <a href="javascript:void(0)" onclick="showDashboard()">🏠 Dashboard</a>
+    <a href="javascript:void(0)" onclick="loadSeparation()">📋 Separation Status</a>
+    <a href="javascript:void(0)" onclick="loadUnpaid()">❌ Unpaid List</a>
+    <a href="javascript:void(0)" onclick="loadPaid()">✅ Paid List</a>
+    <a href="javascript:void(0)" onclick="loadVisits()">📅 Collector Visits</a>
+    <a href="/">🚪 Logout</a>
+</div>
+
+<div class="main">
+<h2 id="pageTitle">Dashboard</h2>
+<table id="dataTable"></table>
+<div class="summary" id="summary"></div>
+</div>
+
+<script>
+
+/* ===== DASHBOARD ===== */
+function showDashboard(){
+    document.getElementById("pageTitle").innerText = "Dashboard";
+    document.getElementById("dataTable").innerHTML = "";
+    document.getElementById("summary").innerText = "Welcome to Smart Waste Monitoring Admin Panel";
+}
+
+/* ===== SEPARATION STATUS (UPDATED WITH PHOTO) ===== */
+function loadSeparation(){
+    fetch("/admin-separation")
+    .then(res => res.json())
+    .then(data => {
+        data = data || [];
+        document.getElementById("pageTitle").innerText = "Separation Status";
+        const table = document.getElementById("dataTable");
+        const summary = document.getElementById("summary");
+        let totalFine = 0;
+
+        table.innerHTML = `
+        <tr>
+            <th>House</th>
+            <th>Waste</th>
+            <th>Status</th>
+            <th>Fine (₹)</th>
+            <th>Date</th>
+            <th>Photo</th> <!-- ✅ ADDED -->
+        </tr>`;
+
+        if(data.length === 0){
+            summary.innerText = "No separation records yet.";
+            return;
+        }
+
+        data.forEach(item => {
+            const row = table.insertRow();
+
+            row.insertCell(0).innerText = item.houseId || "-";
+            row.insertCell(1).innerText = item.wasteType || "-";
+
+            const statusCell = row.insertCell(2);
+            statusCell.innerText = item.status || "-";
+            statusCell.className = item.status === "Not Segregated" ? "red" : "green";
+
+            row.insertCell(3).innerText = item.fine || 0;
+            row.insertCell(4).innerText = item.date ? new Date(item.date).toLocaleDateString() : "-";
+
+            // ✅ PHOTO COLUMN
+            const photoCell = row.insertCell(5);
+
+            if(item.photo){
+                photoCell.innerHTML = `<img src="${item.photo}" width="80">`;
+            } else {
+                photoCell.innerText = "-";
+            }
+
+            totalFine += item.fine || 0;
+        });
+
+        summary.innerText = "Total Fine Generated: ₹ " + totalFine;
+    });
+}
+
+/* ===== UNPAID LIST ===== */
+function loadUnpaid(){
+    fetch("/admin-unpaid")
+    .then(res => res.json())
+    .then(data => {
+        data = data || [];
+        document.getElementById("pageTitle").innerText = "Unpaid Houses";
+        const table = document.getElementById("dataTable");
+        const summary = document.getElementById("summary");
+
+        table.innerHTML = `
+        <tr>
+            <th>House</th>
+            <th>Status</th>
+        </tr>`;
+
+        if(data.length === 0){
+            summary.innerText = "No unpaid houses.";
+            return;
+        }
+
+        data.forEach(item => {
+            const row = table.insertRow();
+            row.insertCell(0).innerText = item.houseId || "-";
+            const statusCell = row.insertCell(1);
+            statusCell.innerText = item.status || "-";
+            statusCell.className = "red";
+        });
+
+        summary.innerText = "Total Unpaid Houses: " + data.length;
+    });
+}
+
+/* ===== PAID LIST ===== */
+function loadPaid(){
+    fetch("/admin-paid")
+    .then(res => res.json())
+    .then(data => {
+        data = data || [];
+        document.getElementById("pageTitle").innerText = "Paid Houses";
+        const table = document.getElementById("dataTable");
+        const summary = document.getElementById("summary");
+
+        table.innerHTML = `
+        <tr>
+            <th>House</th>
+            <th>Status</th>
+        </tr>`;
+
+        if(data.length === 0){
+            summary.innerText = "No houses have paid yet.";
+            return;
+        }
+
+        data.forEach(item => {
+            const row = table.insertRow();
+            row.insertCell(0).innerText = item.houseId || "-";
+            const statusCell = row.insertCell(1);
+            statusCell.innerText = item.status || "-";
+            statusCell.className = "green";
+        });
+
+        summary.innerText = "Total Paid Houses: " + data.length;
+    });
+}
+
+/* ===== COLLECTOR VISITS ===== */
+function loadVisits(){
+    fetch("/admin-visits")
+    .then(res => res.json())
+    .then(data => {
+        data = data || [];
+        document.getElementById("pageTitle").innerText = "Collector Visit Dates";
+        const table = document.getElementById("dataTable");
+        const summary = document.getElementById("summary");
+
+        table.innerHTML = `
+        <tr>
+            <th>House</th>
+            <th>Next Visit Date</th>
+        </tr>`;
+
+        if(data.length === 0){
+            summary.innerText = "No scheduled visits.";
+            return;
+        }
+
+        data.forEach(item => {
+            const row = table.insertRow();
+            row.insertCell(0).innerText = item.houseId || "-";
+            row.insertCell(1).innerText = item.nextVisit || "-";
+        });
+
+        summary.innerText = "Total Scheduled Visits: " + data.length;
+    });
+}
+
+</script>
+</body>
+</html>

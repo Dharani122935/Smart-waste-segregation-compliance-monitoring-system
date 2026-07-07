@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Collector Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body { margin:0; font-family: 'Roboto', sans-serif; background: #f1f3f6; }
+.container { display: flex; min-height: 100vh; }
+
+.sidebar {
+    width: 220px; background: #4e73df; color: white;
+    display: flex; flex-direction: column; padding: 30px 15px;
+}
+.sidebar h2 { text-align: center; margin-bottom: 30px; }
+.sidebar button {
+    background: transparent; border: none; color: white;
+    padding: 15px; margin: 5px 0; text-align: left; cursor: pointer;
+}
+.sidebar button:hover { background: #2e59d9; }
+.logout { text-align:center; margin-top:20px; color:white; font-weight:bold; }
+
+.main { flex:1; padding:40px 30px; }
+.section {
+    display:none; background:white; padding:30px;
+    border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.08);
+}
+.section.active { display:block; }
+
+input, select {
+    width:100%; padding:12px; margin:10px 0;
+    border:1px solid #ccc; border-radius:8px;
+}
+
+button.submit-btn {
+    background:#4e73df; color:white;
+    padding:12px; border:none; border-radius:8px;
+    cursor:pointer;
+}
+
+table { width:100%; margin-top:20px; }
+th { background:#4e73df; color:white; padding:10px; }
+td { padding:10px; text-align:center; }
+
+.red { color:red; }
+.green { color:green; }
+
+#reader1, #reader2 { max-width:320px; margin:auto; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="sidebar">
+<h2>Dashboard</h2>
+<button onclick="showSection('separation')">Update Separation</button>
+<button onclick="showSection('nextVisit')">Next Visit Update</button>
+<button onclick="loadVisits()">Next Visits</button>
+<button onclick="loadHistory()">History</button>
+<a href="/" class="logout">Logout</a>
+</div>
+
+<div class="main">
+
+<!-- SEPARATION -->
+<div id="separation" class="section">
+<h3>Update Separation Status</h3>
+<div id="reader1"></div>
+
+<!-- ✅ UPDATED FORM -->
+<form action="/update-separation" method="POST" enctype="multipart/form-data">
+
+<input type="text" name="houseId" id="houseId1" readonly required>
+
+<input type="text" name="wasteType" placeholder="Waste Type" required>
+
+<select name="status" required>
+<option value="Segregated">Segregated</option>
+<option value="Not Segregated">Not Segregated</option>
+</select>
+
+<!-- ✅ PHOTO PROOF -->
+<input type="file" name="photo" accept="image/*" required>
+
+<button type="submit" class="submit-btn">Submit Separation</button>
+</form>
+</div>
+
+<!-- NEXT VISIT -->
+<div id="nextVisit" class="section">
+<h3>Next Visit Update</h3>
+<div id="reader2"></div>
+
+<form action="/update-nextvisit" method="POST">
+<input type="text" name="houseId" id="houseId2" readonly required>
+<input type="date" name="nextVisit" required>
+<button type="submit" class="submit-btn">Update Visit</button>
+</form>
+</div>
+
+<!-- TABLE -->
+<div id="tableSection" class="section">
+<table id="dataTable"></table>
+</div>
+
+</div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+function showSection(id){
+    document.querySelectorAll(".section").forEach(sec=>sec.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+// QR
+function onScan1(text){ document.getElementById("houseId1").value=text; scanner1.clear(); }
+let scanner1=new Html5QrcodeScanner("reader1",{fps:10,qrbox:250}); scanner1.render(onScan1);
+
+function onScan2(text){ document.getElementById("houseId2").value=text; scanner2.clear(); }
+let scanner2=new Html5QrcodeScanner("reader2",{fps:10,qrbox:250}); scanner2.render(onScan2);
+
+// TABLES
+function loadVisits(){
+    showSection("tableSection");
+    fetch("/collector-visits")
+    .then(res=>res.json())
+    .then(data=>{
+        let table=document.getElementById("dataTable");
+        table.innerHTML=`<tr><th>House</th><th>Next Visit</th></tr>`;
+        data.forEach(i=>{
+            let r=table.insertRow();
+            r.insertCell(0).innerText=i.houseId;
+            r.insertCell(1).innerText=i.nextVisit;
+        });
+    });
+}
+
+function loadHistory(){
+    showSection("tableSection");
+    fetch("/collector-history")
+    .then(res=>res.json())
+    .then(data=>{
+        let table=document.getElementById("dataTable");
+        table.innerHTML=`<tr><th>House</th><th>Waste</th><th>Status</th></tr>`;
+        data.forEach(i=>{
+            let r=table.insertRow();
+            r.insertCell(0).innerText=i.houseId;
+            r.insertCell(1).innerText=i.wasteType;
+            let s=r.insertCell(2);
+            s.innerText=i.status;
+            s.className=i.status==="Not Segregated"?"red":"green";
+        });
+    });
+}
+</script>
+
+</body>
+</html>
